@@ -82,6 +82,7 @@ def health():
 # ---------- Files ----------
 @app.get("/files")
 def list_files(path: str = "~"):
+    path = resolve_path(path)
     path = shlex.quote(path)
     out, err = run(f"ls -1p {path}")
     if err:
@@ -98,6 +99,11 @@ def list_files(path: str = "~"):
 
     return {"dirs": dirs, "files": files}
 
+def resolve_path(path: str) -> str:
+    if path == "~":
+        out, _ = run("echo $HOME")
+        return out.strip()
+    return path
 
 @app.get("/file")
 def read_file(path: str):
@@ -113,6 +119,7 @@ def write_file(data: WriteFile):
     cmd = f"cat > {shlex.quote(data.path)} << 'EOF'\n{data.content}\nEOF"
     out, err = run(cmd)
     if err:
+        print(err)
         raise HTTPException(400, err)
     return {"ok": True}
 

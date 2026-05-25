@@ -1,528 +1,748 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Docker IDE</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
-<script>
-tailwind.config = {
-  theme: {
-    extend: {
-      fontFamily: {
-        mono: ['JetBrains Mono', 'monospace'],
-        sans: ['DM Sans', 'sans-serif'],
-      },
-      colors: {
-        base:    '#0f1117',
-        surface: '#161b22',
-        panel:   '#1c2333',
-        card:    '#21262d',
-        border:  '#30363d',
-        border2: '#3d444d',
-        dim:     '#6e7681',
-        muted:   '#8b949e',
-        txt:     '#e6edf3',
-        grn:     '#3fb950',
-        grnDim:  '#122a1a',
-        rd:      '#f85149',
-        rdDim:   '#2a1212',
-        amb:     '#d29922',
-        ambDim:  '#2a1e00',
-        blu:     '#58a6ff',
-        bluDim:  '#0d1f33',
-      }
-    }
-  }
-}
-</script>
-<style>
-  html,body{height:100%;margin:0;overflow:hidden;}
-  *{box-sizing:border-box;}
-  ::-webkit-scrollbar{width:4px;height:4px;}
-  ::-webkit-scrollbar-track{background:transparent;}
-  ::-webkit-scrollbar-thumb{background:#30363d;border-radius:4px;}
-  #editor{font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.75;tab-size:2;resize:none;outline:none;border:none;background:transparent;color:#e6edf3;width:100%;height:100%;padding:20px 24px;}
-  #editor::placeholder{color:#3d444d;}
-  .frow{transition:background 70ms;cursor:pointer;}
-  .frow:hover{background:#21262d;}
-  .frow.sel{background:#0d1f33 !important;color:#58a6ff;}
-  .crow{transition:background 70ms;cursor:pointer;}
-  .crow:hover{background:#1c2333;}
-  .cbtn{transition:all 90ms;user-select:none;}
-  .cbtn:hover{transform:translateY(-1px);}
-  .cbtn:active{transform:none;}
-  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.35;}}
-  .pulse{animation:pulse 2s ease-in-out infinite;}
-  @keyframes fadein{from{opacity:0;transform:translateY(2px);}to{opacity:1;transform:none;}}
-  .fadein{animation:fadein 150ms ease;}
-  kbd{background:#21262d;border:1px solid #30363d;border-radius:3px;padding:1px 5px;font-size:10px;font-family:'JetBrains Mono',monospace;color:#6e7681;}
-  select option{background:#21262d;color:#e6edf3;}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docker IDE</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=DM+Sans:wght@400;500&display=swap"
+          rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['JetBrains Mono', 'monospace'],
+                        sans: ['DM Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        base: '#0f1117',
+                        surface: '#161b22',
+                        panel: '#1c2333',
+                        card: '#21262d',
+                        border: '#30363d',
+                        border2: '#3d444d',
+                        dim: '#6e7681',
+                        muted: '#8b949e',
+                        txt: '#e6edf3',
+                        grn: '#3fb950',
+                        grnDim: '#122a1a',
+                        rd: '#f85149',
+                        rdDim: '#2a1212',
+                        amb: '#d29922',
+                        ambDim: '#2a1e00',
+                        blu: '#58a6ff',
+                        bluDim: '#0d1f33',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
 
-  /* ── Resize handles ── */
-  .resize-x {
-    width: 4px;
-    flex-shrink: 0;
-    cursor: col-resize;
-    background: transparent;
-    transition: background 150ms;
-    z-index: 10;
-    position: relative;
-  }
-  .resize-x:hover, .resize-x.dragging { background: #58a6ff; }
+        * {
+            box-sizing: border-box;
+        }
 
-  .resize-y {
-    height: 4px;
-    flex-shrink: 0;
-    cursor: row-resize;
-    background: transparent;
-    transition: background 150ms;
-    z-index: 10;
-    position: relative;
-  }
-  .resize-y:hover, .resize-y.dragging { background: #58a6ff; }
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
 
-  /* Prevent text selection while dragging */
-  body.dragging-x, body.dragging-y { user-select: none; }
-  body.dragging-x * { cursor: col-resize !important; }
-  body.dragging-y * { cursor: row-resize !important; }
-</style>
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #30363d;
+            border-radius: 4px;
+        }
+
+        #editor {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            line-height: 1.75;
+            tab-size: 2;
+            resize: none;
+            outline: none;
+            border: none;
+            background: transparent;
+            color: #e6edf3;
+            width: 100%;
+            height: 100%;
+            padding: 20px 24px;
+        }
+
+        #editor::placeholder {
+            color: #3d444d;
+        }
+
+        .frow {
+            transition: background 70ms;
+            cursor: pointer;
+        }
+
+        .frow:hover {
+            background: #21262d;
+        }
+
+        .frow.sel {
+            background: #0d1f33 !important;
+            color: #58a6ff;
+        }
+
+        .crow {
+            transition: background 70ms;
+            cursor: pointer;
+        }
+
+        .crow:hover {
+            background: #1c2333;
+        }
+
+        .cbtn {
+            transition: all 90ms;
+            user-select: none;
+        }
+
+        .cbtn:hover {
+            transform: translateY(-1px);
+        }
+
+        .cbtn:active {
+            transform: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: .35;
+            }
+        }
+
+        .pulse {
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes fadein {
+            from {
+                opacity: 0;
+                transform: translateY(2px);
+            }
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        .fadein {
+            animation: fadein 150ms ease;
+        }
+
+        kbd {
+            background: #21262d;
+            border: 1px solid #30363d;
+            border-radius: 3px;
+            padding: 1px 5px;
+            font-size: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            color: #6e7681;
+        }
+
+        select option {
+            background: #21262d;
+            color: #e6edf3;
+        }
+
+        /* ── Resize handles ── */
+        .resize-x {
+            width: 4px;
+            flex-shrink: 0;
+            cursor: col-resize;
+            background: transparent;
+            transition: background 150ms;
+            z-index: 10;
+            position: relative;
+        }
+
+        .resize-x:hover, .resize-x.dragging {
+            background: #58a6ff;
+        }
+
+        .resize-y {
+            height: 4px;
+            flex-shrink: 0;
+            cursor: row-resize;
+            background: transparent;
+            transition: background 150ms;
+            z-index: 10;
+            position: relative;
+        }
+
+        .resize-y:hover, .resize-y.dragging {
+            background: #58a6ff;
+        }
+
+        /* Prevent text selection while dragging */
+        body.dragging-x, body.dragging-y {
+            user-select: none;
+        }
+
+        body.dragging-x * {
+            cursor: col-resize !important;
+        }
+
+        body.dragging-y * {
+            cursor: row-resize !important;
+        }
+    </style>
 </head>
 <body class="bg-base text-txt font-sans" style="font-family:'DM Sans',sans-serif;">
 
 <div class="flex flex-col h-screen">
 
-  <!-- ═══ TOPBAR ═══ -->
-  <header class="flex items-center gap-3 px-4 h-11 bg-surface border-b border-border flex-shrink-0 z-20">
-    <div class="flex items-center gap-2 font-mono text-xs font-medium select-none">
-      <div class="w-6 h-6 rounded-md flex items-center justify-center text-sm" style="background:#1a2f4a;">🐳</div>
-      <span class="text-txt">docker<span class="text-dim">/</span>ide</span>
-    </div>
-    <div class="w-px h-4 bg-border"></div>
-    <div class="flex items-center gap-1.5 font-mono text-xs">
-      <div id="conn-dot" class="w-1.5 h-1.5 rounded-full bg-dim"></div>
-      <span id="conn-lbl" class="text-dim">connecting...</span>
-    </div>
-    <div id="crumb" class="flex-1 text-center font-mono text-xs text-dim truncate px-6 select-none">no file open</div>
-    <div class="flex items-center gap-2 ml-auto">
-      <div id="dirty" class="w-1.5 h-1.5 rounded-full bg-amb hidden"></div>
-      <button onclick="saveFile()"
-        class="flex items-center gap-1.5 px-3 h-7 rounded font-mono text-xs bg-card border border-border text-muted hover:text-txt hover:border-border2 transition-colors">
-        save <kbd>ctrl+s</kbd>
-      </button>
-    </div>
-  </header>
-
-  <!-- ═══ WORKSPACE ═══ -->
-  <div class="flex flex-1 overflow-hidden">
-
-    <!-- SIDEBAR -->
-    <aside id="sidebar" class="flex-shrink-0 bg-surface border-r border-border flex flex-col overflow-hidden" style="width:208px;min-width:140px;max-width:400px;">
-      <div class="px-3 pt-3 pb-2.5 border-b border-border flex flex-col gap-2">
-        <span class="font-mono text-xs text-dim tracking-widest uppercase select-none">Explorer</span>
-        <div class="flex gap-1.5">
-          <input id="path-input" value="~" spellcheck="false"
-            class="flex-1 min-w-0 px-2 py-1.5 rounded bg-card border border-border font-mono text-xs text-txt placeholder-dim outline-none focus:border-blu transition-colors"
-            onkeydown="if(event.key==='Enter')loadFiles()"/>
-          <button onclick="loadFiles()" class="w-7 h-7 flex items-center justify-center rounded bg-card border border-border text-dim hover:text-txt hover:border-border2 font-mono text-sm transition-colors" title="Go">↵</button>
-          <button onclick="goUp()"       class="w-7 h-7 flex items-center justify-center rounded bg-card border border-border text-dim hover:text-txt hover:border-border2 font-mono text-sm transition-colors" title="Up">↑</button>
+    <!-- ═══ TOPBAR ═══ -->
+    <header class="flex items-center gap-3 px-4 h-11 bg-surface border-b border-border flex-shrink-0 z-20">
+        <div class="flex items-center gap-2 font-mono text-xs font-medium select-none">
+            <div class="w-6 h-6 rounded-md flex items-center justify-center text-sm" style="background:#1a2f4a;">🐋</div>
+            <span class="text-txt">docker<span class="text-dim">/</span>ide</span>
         </div>
-      </div>
-      <div id="file-list" class="flex-1 overflow-y-auto py-1">
-        <div class="px-3 py-3 font-mono text-xs text-dim italic">Loading...</div>
-      </div>
-    </aside>
-
-    <!-- SIDEBAR RESIZE HANDLE -->
-    <div id="resize-sidebar" class="resize-x" title="Drag to resize"></div>
-
-    <!-- EDITOR -->
-    <main class="flex-1 flex flex-col overflow-hidden bg-base">
-      <div id="ed-empty" class="flex-1 flex flex-col items-center justify-center gap-3 select-none">
-        <div class="text-5xl opacity-20">📄</div>
-        <div class="font-mono text-xs text-dim">open a file from the explorer</div>
-      </div>
-      <textarea id="editor" class="flex-1 hidden" spellcheck="false" placeholder="// file content will appear here"></textarea>
-      <!-- OUTPUT STRIP RESIZE HANDLE -->
-      <div id="resize-output" class="resize-y" title="Drag to resize"></div>
-      <!-- output strip -->
-      <div id="output-strip" class="flex-shrink-0 border-t border-border flex flex-col bg-surface" style="height:128px;min-height:48px;max-height:400px;">
-        <div class="flex items-center px-3 h-7 border-b border-border">
-          <span class="font-mono text-xs text-dim tracking-widest uppercase select-none">Output</span>
-          <button onclick="clearOut()" class="ml-auto font-mono text-xs text-dim hover:text-muted transition-colors">clear</button>
+        <div class="w-px h-4 bg-border"></div>
+        <div class="flex items-center gap-1.5 font-mono text-xs">
+            <div id="conn-dot" class="w-1.5 h-1.5 rounded-full bg-dim"></div>
+            <span id="conn-lbl" class="text-dim">connecting...</span>
         </div>
-        <div id="out-body" class="flex-1 overflow-y-auto px-4 py-2 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">
-          <span class="text-dim italic">No output yet.</span>
+        <div id="crumb" class="flex-1 text-center font-mono text-xs text-dim truncate px-6 select-none">no file open
         </div>
-      </div>
-    </main>
-
-    <!-- RIGHT PANEL RESIZE HANDLE -->
-    <div id="resize-panel" class="resize-x" title="Drag to resize"></div>
-
-    <!-- RIGHT PANEL -->
-    <aside id="right-panel" class="flex-shrink-0 border-l border-border flex flex-col overflow-hidden bg-surface" style="width:288px;min-width:200px;max-width:520px;">
-
-      <!-- Tabs -->
-      <div class="flex border-b border-border flex-shrink-0 bg-surface">
-        <button id="pt-docker" onclick="switchPanel('docker')"
-          class="flex-1 h-10 font-mono text-xs font-medium text-blu border-b-2 border-blu transition-colors">Docker</button>
-        <button id="pt-logs"   onclick="switchPanel('logs')"
-          class="flex-1 h-10 font-mono text-xs font-medium text-dim border-b-2 border-transparent hover:text-muted transition-colors">Logs</button>
-      </div>
-
-      <!-- DOCKER PANE: outer flex col so output stays pinned at bottom -->
-      <div id="pp-docker" class="flex flex-col flex-1 overflow-hidden">
-
-        <!-- scrollable cards area -->
-        <div class="flex-1 overflow-y-auto flex flex-col gap-3 p-3" id="docker-scroll-area">
-
-        <!-- cwd -->
-        <div class="rounded-lg border border-border bg-card overflow-hidden">
-          <div class="px-3 py-2 border-b border-border bg-panel flex items-center gap-2">
-            <span class="font-mono text-xs text-dim">📁</span>
-            <span class="font-mono text-xs font-medium text-muted">working directory</span>
-          </div>
-          <div class="p-3">
-            <input id="cwd-input" value="~" spellcheck="false"
-              class="w-full px-2 py-1.5 rounded bg-surface border border-border font-mono text-xs text-txt outline-none focus:border-blu transition-colors"
-              placeholder="/home/ubuntu/myapp"/>
-          </div>
+        <div class="flex items-center gap-2 ml-auto">
+            <div id="dirty" class="w-1.5 h-1.5 rounded-full bg-amb hidden"></div>
+            <button onclick="saveFile()"
+                    class="flex items-center gap-1.5 px-3 h-7 rounded font-mono text-xs bg-card border border-border text-muted hover:text-txt hover:border-border2 transition-colors">
+                save <kbd>ctrl+s</kbd>
+            </button>
         </div>
+    </header>
 
-        <!-- compose — global actions -->
-        <div class="rounded-lg border border-border bg-card overflow-hidden flex-shrink-0">
-          <div class="px-3 py-2 border-b border-border bg-panel flex items-center gap-2">
-            <span class="font-mono text-xs text-dim">⚙️</span>
-            <span class="font-mono text-xs font-medium text-muted">compose — all services</span>
-          </div>
-          <div class="p-3 grid grid-cols-2 gap-2">
-            <button onclick="dockerCmd('docker compose up -d')"
-              class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-grnDim border-grn text-grn hover:bg-grn hover:text-base">
-              ▶ up -d
-            </button>
-            <button onclick="dockerCmd('docker compose down')"
-              class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-rdDim border-rd text-rd hover:bg-rd hover:text-base">
-              ■ down
-            </button>
-            <button onclick="dockerCmd('docker compose build')"
-              class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
-              🔨 build
-            </button>
-            <button onclick="dockerCmd('docker compose build --no-cache')"
-              class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-ambDim border-amb text-amb hover:border-border2 hover:text-txt">
-              🔨 no-cache
-            </button>
-            <button onclick="dockerCmd('docker compose pull')"
-              class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
-              ⬇ pull
-            </button>
-            <button onclick="dockerCmd('docker compose restart')"
-              class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
-              ↺ restart
-            </button>
-            <button onclick="dockerCmd('docker compose ps')"
-              class="cbtn col-span-2 flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
-              ≡ status
-            </button>
-          </div>
-        </div>
+    <!-- ═══ WORKSPACE ═══ -->
+    <div class="flex flex-1 overflow-hidden">
 
-        <!-- compose — per service -->
-        <div class="rounded-lg border border-border bg-card overflow-hidden flex-shrink-0">
-          <div class="px-3 py-2 border-b border-border bg-panel flex items-center gap-2">
-            <span class="font-mono text-xs text-dim">🔧</span>
-            <span class="font-mono text-xs font-medium text-muted">per service</span>
-          </div>
-          <div class="p-3 flex flex-col gap-2">
-            <input id="svc-input" spellcheck="false" placeholder="service name (e.g. api)"
-              class="w-full px-2 py-1.5 rounded bg-surface border border-border font-mono text-xs text-txt outline-none focus:border-blu transition-colors"/>
-            <div class="grid grid-cols-2 gap-2">
-              <button onclick="svcCmd('up -d')"
-                class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-grnDim border-grn text-grn hover:bg-grn hover:text-base">
-                ▶ up
-              </button>
-              <button onclick="svcCmd('stop')"
-                class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-rdDim border-rd text-rd hover:bg-rd hover:text-base">
-                ■ stop
-              </button>
-              <button onclick="svcCmd('build')"
-                class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
-                🔨 build
-              </button>
-              <button onclick="svcCmd('build --no-cache')"
-                class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-ambDim border-amb text-amb hover:border-border2 hover:text-txt">
-                🔨 no-cache
-              </button>
-              <button onclick="svcCmd('restart')"
-                class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
-                ↺ restart
-              </button>
-              <button onclick="svcCmd('logs --tail 100')"
-                class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
-                📋 logs
-              </button>
+        <!-- SIDEBAR -->
+        <aside id="sidebar" class="flex-shrink-0 bg-surface border-r border-border flex flex-col overflow-hidden"
+               style="width:208px;min-width:140px;max-width:400px;">
+            <div class="px-3 pt-3 pb-2.5 border-b border-border flex flex-col gap-2">
+                <span class="font-mono text-xs text-dim tracking-widest uppercase select-none">Explorer</span>
+                <div class="flex gap-1.5">
+                    <input id="path-input" value="~" spellcheck="false"
+                           class="flex-1 min-w-0 px-2 py-1.5 rounded bg-card border border-border font-mono text-xs text-txt placeholder-dim outline-none focus:border-blu transition-colors"
+                           onkeydown="if(event.key==='Enter')loadFiles()"/>
+                    <button onclick="loadFiles()"
+                            class="w-7 h-7 flex items-center justify-center rounded bg-card border border-border text-dim hover:text-txt hover:border-border2 font-mono text-sm transition-colors"
+                            title="Go">↵
+                    </button>
+                    <button onclick="goUp()"
+                            class="w-7 h-7 flex items-center justify-center rounded bg-card border border-border text-dim hover:text-txt hover:border-border2 font-mono text-sm transition-colors"
+                            title="Up">↑
+                    </button>
+                </div>
             </div>
-          </div>
-        </div>
+            <div id="file-list" class="flex-1 overflow-y-auto py-1">
+                <div class="px-3 py-3 font-mono text-xs text-dim italic">Loading...</div>
+            </div>
+        </aside>
 
-        <!-- containers -->
-        <div class="rounded-lg border border-border bg-card overflow-hidden flex-shrink-0">
-          <div class="px-3 py-2 border-b border-border bg-panel flex items-center gap-2">
-            <span class="font-mono text-xs text-dim">🐳</span>
-            <span class="font-mono text-xs font-medium text-muted">containers</span>
-            <button onclick="loadContainers()"
-              class="ml-auto w-5 h-5 flex items-center justify-center rounded bg-card border border-border text-dim hover:text-txt font-mono text-xs transition-colors">↺</button>
-          </div>
-          <!-- scrollable container list, max 280px tall -->
-          <div id="c-wrap" class="overflow-y-auto" style="max-height:280px;">
-            <div class="px-3 py-3 font-mono text-xs text-dim italic">Loading...</div>
-          </div>
-        </div>
+        <!-- SIDEBAR RESIZE HANDLE -->
+        <div id="resize-sidebar" class="resize-x" title="Drag to resize"></div>
 
-        </div><!-- end docker-scroll-area -->
+        <!-- EDITOR -->
+        <main class="flex-1 flex flex-col overflow-hidden bg-base">
+            <div id="ed-empty" class="flex-1 flex flex-col items-center justify-center gap-3 select-none">
+                <div class="text-5xl opacity-20">📄</div>
+                <div class="font-mono text-xs text-dim">open a file from the explorer</div>
+            </div>
+            <textarea id="editor" class="flex-1 hidden" spellcheck="false"
+                      placeholder="// file content will appear here"></textarea>
+            <!-- OUTPUT STRIP RESIZE HANDLE -->
+            <div id="resize-output" class="resize-y" title="Drag to resize"></div>
+            <!-- output strip -->
+            <div id="output-strip" class="flex-shrink-0 border-t border-border flex flex-col bg-surface"
+                 style="height:128px;min-height:48px;max-height:400px;">
+                <div class="flex items-center px-3 h-7 border-b border-border">
+                    <span class="font-mono text-xs text-dim tracking-widest uppercase select-none">Output</span>
+                    <button onclick="clearOut()"
+                            class="ml-auto font-mono text-xs text-dim hover:text-muted transition-colors">clear
+                    </button>
+                </div>
+                <div id="out-body"
+                     class="flex-1 overflow-y-auto px-4 py-2 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap">
+                    <span class="text-dim italic">No output yet.</span>
+                </div>
+            </div>
+        </main>
 
-        <!-- docker output — pinned at bottom, never scrolled away -->
-        <div class="flex-shrink-0 border-t border-border bg-card">
-          <div class="px-3 py-2 border-b border-border bg-panel flex items-center gap-2">
-            <span class="font-mono text-xs text-dim">⬛</span>
-            <span class="font-mono text-xs font-medium text-muted">output</span>
-            <button onclick="clearDout()" class="ml-auto font-mono text-xs text-dim hover:text-muted transition-colors">clear</button>
-          </div>
-          <div id="d-out" class="p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all overflow-y-auto text-muted" style="max-height:180px;min-height:48px;">
-            <span class="text-dim italic">Run a command above.</span>
-          </div>
-        </div>
+        <!-- RIGHT PANEL RESIZE HANDLE -->
+        <div id="resize-panel" class="resize-x" title="Drag to resize"></div>
 
-      </div><!-- end pp-docker -->
+        <!-- RIGHT PANEL -->
+        <aside id="right-panel" class="flex-shrink-0 border-l border-border flex flex-col overflow-hidden bg-surface"
+               style="width:288px;min-width:200px;max-width:520px;">
 
-      <!-- LOGS PANE -->
-      <div id="pp-logs" class="hidden flex-col flex-1 overflow-hidden">
-        <div class="p-3 border-b border-border flex flex-col gap-2 flex-shrink-0">
-          <select id="logs-sel" onchange="fetchLogs()"
-            class="w-full px-2 py-1.5 rounded bg-card border border-border font-mono text-xs text-txt outline-none focus:border-blu transition-colors">
-            <option value="">— select container —</option>
-          </select>
-          <div class="flex items-center gap-2">
-            <span class="font-mono text-xs text-dim">Lines:</span>
-            <input type="number" id="logs-lines" value="150"
-              class="w-16 px-2 py-1 rounded bg-card border border-border font-mono text-xs text-txt outline-none focus:border-blu transition-colors"/>
-            <button onclick="fetchLogs()"
-              class="px-3 py-1 rounded bg-card border border-border font-mono text-xs text-muted hover:text-txt hover:border-border2 transition-colors">fetch</button>
-            <button onclick="clearLogs()"
-              class="ml-auto px-3 py-1 rounded bg-card border border-border font-mono text-xs text-dim hover:text-txt hover:border-border2 transition-colors">clear</button>
-          </div>
-        </div>
-        <div id="log-body" class="flex-1 overflow-y-auto p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all text-muted bg-base">
-          <span class="text-dim italic">Select a container to view logs.</span>
-        </div>
-      </div>
+            <!-- Tabs -->
+            <div class="flex border-b border-border flex-shrink-0 bg-surface">
+                <button id="pt-docker" onclick="switchPanel('docker')"
+                        class="flex-1 h-10 font-mono text-xs font-medium text-blu border-b-2 border-blu transition-colors">
+                    Docker
+                </button>
+                <button id="pt-logs" onclick="switchPanel('logs')"
+                        class="flex-1 h-10 font-mono text-xs font-medium text-dim border-b-2 border-transparent hover:text-muted transition-colors">
+                    Logs
+                </button>
+            </div>
 
-    </aside>
-  </div>
+            <!-- DOCKER PANE -->
+            <div id="pp-docker" class="flex flex-col flex-1 overflow-hidden">
+
+                <!-- scrollable cards area -->
+                <div class="flex-1 overflow-y-auto flex flex-col gap-3 p-3" id="docker-scroll-area">
+
+                    <!-- cwd -->
+                    <div class="rounded-lg border border-border bg-card overflow-hidden">
+                        <div class="px-3 py-2 border-b border-border bg-panel flex items-center gap-2">
+                            <span class="font-mono text-xs text-dim">📂</span>
+                            <span class="font-mono text-xs font-medium text-muted">working directory</span>
+                        </div>
+                        <div class="p-3">
+                            <input id="cwd-input" value="~" spellcheck="false"
+                                   class="w-full px-2 py-1.5 rounded bg-surface border border-border font-mono text-xs text-txt outline-none focus:border-blu transition-colors"
+                                   placeholder="/home/ubuntu/myapp"/>
+                        </div>
+                    </div>
+
+                    <!-- compose → global actions -->
+                    <div class="rounded-lg border border-border bg-card overflow-hidden flex-shrink-0">
+                        <div class="px-3 py-2 border-b border-border bg-panel flex items-center gap-2">
+                            <span class="font-mono text-xs text-dim">🐳</span>
+                            <span class="font-mono text-xs font-medium text-muted">compose → all services</span>
+                        </div>
+                        <div class="p-3 grid grid-cols-2 gap-2">
+                            <button onclick="dockerCmd('docker compose up -d')"
+                                    class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-grnDim border-grn text-grn hover:bg-grn hover:text-base">
+                                ▶ up -d
+                            </button>
+                            <button onclick="dockerCmd('docker compose down')"
+                                    class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-rdDim border-rd text-rd hover:bg-rd hover:text-base">
+                                ■ down
+                            </button>
+                            <button onclick="dockerCmd('docker compose build')"
+                                    class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
+                                🔨 build
+                            </button>
+                            <button onclick="dockerCmd('docker compose build --no-cache')"
+                                    class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-ambDim border-amb text-amb hover:border-border2 hover:text-txt">
+                                ♻ no-cache
+                            </button>
+                            <button onclick="dockerCmd('docker compose pull')"
+                                    class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
+                                ⬇ pull
+                            </button>
+                            <button onclick="dockerCmd('docker compose restart')"
+                                    class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
+                                ↺ restart
+                            </button>
+                            <button onclick="dockerCmd('docker compose ps')"
+                                    class="cbtn col-span-2 flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
+                                ≡ status
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- compose → per service -->
+                    <div class="rounded-lg border border-border bg-card overflow-hidden flex-shrink-0">
+                        <div class="px-3 py-2 border-b border-border bg-panel flex items-center gap-2">
+                            <span class="font-mono text-xs text-dim">⚙</span>
+                            <span class="font-mono text-xs font-medium text-muted">per service</span>
+                        </div>
+                        <div class="p-3 flex flex-col gap-2">
+                            <input id="svc-input" spellcheck="false" placeholder="service name (e.g. api)"
+                                   class="w-full px-2 py-1.5 rounded bg-surface border border-border font-mono text-xs text-txt outline-none focus:border-blu transition-colors"/>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="svcCmd('up -d')"
+                                        class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-grnDim border-grn text-grn hover:bg-grn hover:text-base">
+                                    ▶ up
+                                </button>
+                                <button onclick="svcCmd('stop')"
+                                        class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-rdDim border-rd text-rd hover:bg-rd hover:text-base">
+                                    ■ stop
+                                </button>
+                                <button onclick="svcCmd('build')"
+                                        class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
+                                    🔨 build
+                                </button>
+                                <button onclick="svcCmd('build --no-cache')"
+                                        class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-ambDim border-amb text-amb hover:border-border2 hover:text-txt">
+                                    ♻ no-cache
+                                </button>
+                                <button onclick="svcCmd('restart')"
+                                        class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
+                                    ↺ restart
+                                </button>
+                                <button onclick="svcCmd('logs --tail 100')"
+                                        class="cbtn flex items-center gap-1.5 px-3 py-2 rounded border font-mono text-xs font-medium bg-card border-border text-muted hover:border-border2 hover:text-txt">
+                                    ≡ logs
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- containers -->
+                    <div class="rounded-lg border border-border bg-card overflow-hidden flex-shrink-0">
+                        <div class="px-3 py-2 border-b border-border bg-panel flex items-center gap-2">
+                            <span class="font-mono text-xs text-dim">📦</span>
+                            <span class="font-mono text-xs font-medium text-muted">containers</span>
+                            <button onclick="loadContainers()"
+                                    class="ml-auto w-5 h-5 flex items-center justify-center rounded bg-card border border-border text-dim hover:text-txt font-mono text-xs transition-colors">
+                                ↺
+                            </button>
+                        </div>
+                        <div id="c-wrap" class="overflow-y-auto" style="max-height:280px;">
+                            <div class="px-3 py-3 font-mono text-xs text-dim italic">Loading...</div>
+                        </div>
+                    </div>
+
+                </div><!-- end docker-scroll-area -->
+
+                <!-- docker output — pinned at bottom -->
+                <div class="flex-shrink-0 border-t border-border bg-card">
+                    <div class="px-3 py-2 border-b border-border bg-panel flex items-center gap-2">
+                        <span class="font-mono text-xs text-dim">$</span>
+                        <span class="font-mono text-xs font-medium text-muted">output</span>
+                        <button onclick="clearDout()"
+                                class="ml-auto font-mono text-xs text-dim hover:text-muted transition-colors">clear
+                        </button>
+                    </div>
+                    <div id="d-out"
+                         class="p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all overflow-y-auto text-muted"
+                         style="max-height:180px;min-height:48px;">
+                        <span class="text-dim italic">Run a command above.</span>
+                    </div>
+                </div>
+
+            </div><!-- end pp-docker -->
+
+            <!-- LOGS PANE -->
+            <div id="pp-logs" class="hidden flex-col flex-1 overflow-hidden">
+                <div class="p-3 border-b border-border flex flex-col gap-2 flex-shrink-0">
+                    <select id="logs-sel" onchange="fetchLogs()"
+                            class="w-full px-2 py-1.5 rounded bg-card border border-border font-mono text-xs text-txt outline-none focus:border-blu transition-colors">
+                        <option value="">— select container —</option>
+                    </select>
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono text-xs text-dim">Lines:</span>
+                        <input type="number" id="logs-lines" value="150"
+                               class="w-16 px-2 py-1 rounded bg-card border border-border font-mono text-xs text-txt outline-none focus:border-blu transition-colors"/>
+                        <button onclick="fetchLogs()"
+                                class="px-3 py-1 rounded bg-card border border-border font-mono text-xs text-muted hover:text-txt hover:border-border2 transition-colors">
+                            fetch
+                        </button>
+                        <button onclick="clearLogs()"
+                                class="ml-auto px-3 py-1 rounded bg-card border border-border font-mono text-xs text-dim hover:text-txt hover:border-border2 transition-colors">
+                            clear
+                        </button>
+                    </div>
+                </div>
+                <div id="log-body"
+                     class="flex-1 overflow-y-auto p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all text-muted bg-base">
+                    <span class="text-dim italic">Select a container to view logs.</span>
+                </div>
+            </div>
+
+        </aside>
+    </div>
 </div>
 
 <script>
-const API = 'http://localhost:8000';
-let currentFile = null, savedContent = '', currentPath = '~';
+    // ─────────────────────────────────────────────────────────────
+    // Compiled from dashboard.ts (TypeScript → ES2020)
+    // Source: dashboard.ts
+    // ─────────────────────────────────────────────────────────────
+    "use strict";
+    const API = "http://localhost:8000";
+    let currentFile = null;
+    let savedContent = "";
+    let currentPath = "~";
 
-// ── Connection ──
-async function ping() {
-  try {
-    const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(4000) });
-    setConn(r.ok, r.ok ? 'connected' : 'error');
-  } catch { setConn(false, 'offline'); }
-}
-function setConn(ok, msg) {
-  const d = document.getElementById('conn-dot');
-  d.className = `w-1.5 h-1.5 rounded-full ${ok ? 'bg-grn pulse' : 'bg-rd'}`;
-  document.getElementById('conn-lbl').textContent = msg;
-  document.getElementById('conn-lbl').className = ok ? 'text-grn' : 'text-rd';
-}
-
-// ── Panel tabs ──
-function switchPanel(name) {
-  const docker = name === 'docker';
-  const ppd = document.getElementById('pp-docker');
-  const ppl = document.getElementById('pp-logs');
-  ppd.style.display = docker ? 'flex' : 'none';
-  ppl.className = !docker ? 'flex flex-col flex-1 overflow-hidden' : 'hidden';
-  const td = document.getElementById('pt-docker');
-  const tl = document.getElementById('pt-logs');
-  td.className = `flex-1 h-10 font-mono text-xs font-medium border-b-2 transition-colors ${docker ? 'text-blu border-blu' : 'text-dim border-transparent hover:text-muted'}`;
-  tl.className = `flex-1 h-10 font-mono text-xs font-medium border-b-2 transition-colors ${!docker ? 'text-blu border-blu' : 'text-dim border-transparent hover:text-muted'}`;
-  if (!docker) populateLogSelect();
-}
-
-// ── File browser ──
-async function loadFiles(path) {
-  path = (path != null ? path : document.getElementById('path-input').value.trim()) || '~';
-  currentPath = path;
-  document.getElementById('path-input').value = path;
-  const list = document.getElementById('file-list');
-  list.innerHTML = `<div class="px-3 py-2 font-mono text-xs text-dim italic">Loading...</div>`;
-  try {
-    const r = await fetch(`${API}/files?path=${encodeURIComponent(path)}`);
-    if (!r.ok) throw new Error((await r.json()).detail || 'error');
-    const { dirs, files } = await r.json();
-    list.innerHTML = '';
-    if (dirs?.length) {
-      list.insertAdjacentHTML('beforeend',
-        `<div class="px-3 pt-3 pb-1 font-mono text-xs text-dim tracking-widest uppercase select-none">Folders</div>`);
-      dirs.forEach(d => {
-        const el = document.createElement('div');
-        el.className = 'frow flex items-center gap-2 px-3 py-1.5 font-mono text-xs text-txt font-medium';
-        el.innerHTML = `<span class="text-dim w-3 text-center select-none">▸</span><span class="truncate">${d}</span>`;
-        el.onclick = () => loadFiles(path.replace(/\/$/,'') + '/' + d);
-        list.appendChild(el);
-      });
+    // ─── Helpers ──────────────────────────────────────────────────
+    function getElement(id) {
+        const el = document.getElementById(id);
+        if (!el)
+            throw new Error(`Element #${id} not found`);
+        return el;
     }
-    if (files?.length) {
-      list.insertAdjacentHTML('beforeend',
-        `<div class="px-3 pt-3 pb-1 font-mono text-xs text-dim tracking-widest uppercase select-none">Files</div>`);
-      files.forEach(f => {
-        const el = document.createElement('div');
-        el.className = 'frow flex items-center gap-2 px-3 py-1.5 font-mono text-xs text-muted';
-        const icon = f === 'Dockerfile' ? '🐋' : f.match(/\.ya?ml$/) ? '⚡' : f.match(/\.env/) ? '🔑' : f.match(/\.sh$/) ? '⚙' : '·';
-        el.innerHTML = `<span class="w-3 text-center text-xs select-none">${icon}</span><span class="truncate">${f}</span>`;
-        el.onclick = () => openFile(path.replace(/\/$/,'') + '/' + f, el);
-        list.appendChild(el);
-      });
+
+    // ─── Connection ───────────────────────────────────────────────
+    async function ping() {
+        try {
+            const r = await fetch(`${API}/health`, {
+                signal: AbortSignal.timeout(4000),
+            });
+            setConn(r.ok, r.ok ? "connected" : "error");
+        } catch {
+            setConn(false, "offline");
+        }
     }
-    if (!dirs?.length && !files?.length)
-      list.innerHTML = `<div class="px-3 py-3 font-mono text-xs text-dim italic">Empty directory</div>`;
-  } catch(e) {
-    list.innerHTML = `<div class="px-3 py-3 font-mono text-xs text-rd">${e.message}</div>`;
-  }
-}
 
-function goUp() {
-  const parts = currentPath.replace(/\/$/,'').split('/');
-  if (parts.length <= 1) return;
-  parts.pop();
-  loadFiles(parts.join('/') || '/');
-}
-
-async function openFile(path, el) {
-  document.querySelectorAll('.frow').forEach(r => r.classList.remove('sel'));
-  el?.classList.add('sel');
-  try {
-    const r = await fetch(`${API}/file?path=${encodeURIComponent(path)}`);
-    if (!r.ok) { appOut(`Cannot open: ${path}`, 'err'); return; }
-    const { content } = await r.json();
-    document.getElementById('ed-empty').classList.add('hidden');
-    const ed = document.getElementById('editor');
-    ed.classList.remove('hidden');
-    ed.value = content;
-    savedContent = content;
-    currentFile = path;
-    const crumb = document.getElementById('crumb');
-    crumb.textContent = path;
-    crumb.className = 'flex-1 text-center font-mono text-xs text-muted truncate px-6 select-none';
-    document.getElementById('dirty').classList.add('hidden');
-  } catch(e) { appOut(`Open failed: ${e.message}`, 'err'); }
-}
-
-async function saveFile() {
-  if (!currentFile) { appOut('No file open.', 'err'); return; }
-  const content = document.getElementById('editor').value;
-  try {
-    const r = await fetch(`${API}/file`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: currentFile, content })
-    });
-    if (!r.ok) { appOut('Save failed.', 'err'); return; }
-    savedContent = content;
-    document.getElementById('dirty').classList.add('hidden');
-    appOut(`saved → ${currentFile}`, 'ok');
-  } catch(e) { appOut(`Save error: ${e.message}`, 'err'); }
-}
-
-document.getElementById('editor').addEventListener('input', () => {
-  document.getElementById('dirty').classList.toggle('hidden',
-    document.getElementById('editor').value === savedContent);
-});
-document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); saveFile(); }
-});
-
-// ── Docker ──
-async function dockerCmd(cmd) {
-  const cwd = document.getElementById('cwd-input').value.trim() || '~';
-  dout(`$ ${cmd}`, 'cmd');
-  try {
-    const r = await fetch(`${API}/docker`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ command: cmd, cwd })
-    });
-    const data = await r.json();
-    if (data.output?.trim()) dout(data.output.trim());
-    if (data.error?.trim())  dout(data.error.trim(), 'err');
-    loadContainers();
-  } catch(e) { dout(`Error: ${e.message}`, 'err'); }
-}
-
-function svcCmd(subCmd) {
-  const svc = document.getElementById('svc-input').value.trim();
-  if (!svc) { dout('Enter a service name first.', 'err'); return; }
-  dockerCmd(`docker compose ${subCmd} ${svc}`);
-}
-
-async function containerAction(name, action) {
-  // action: 'restart' | 'stop' | 'logs'
-  if (action === 'logs') {
-    document.getElementById('logs-sel').value = name;
-    switchPanel('logs');
-    fetchLogs();
-    return;
-  }
-  dout(`$ docker ${action} ${name}`, 'cmd');
-  const cwd = document.getElementById('cwd-input').value.trim() || '~';
-  try {
-    const r = await fetch(`${API}/docker`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ command: `docker ${action} ${name}`, cwd })
-    });
-    const data = await r.json();
-    if (data.output?.trim()) dout(data.output.trim());
-    if (data.error?.trim())  dout(data.error.trim(), 'err');
-    loadContainers();
-  } catch(e) { dout(`Error: ${e.message}`, 'err'); }
-}
-
-async function loadContainers() {
-  const wrap = document.getElementById('c-wrap');
-  try {
-    const r = await fetch(`${API}/containers`);
-    if (!r.ok) throw new Error('fetch failed');
-    const { containers } = await r.json();
-    if (!containers?.length) {
-      wrap.innerHTML = `<div class="px-3 py-3 font-mono text-xs text-dim italic">No containers found</div>`;
-      return;
+    function setConn(ok, msg) {
+        const dot = getElement("conn-dot");
+        const lbl = getElement("conn-lbl");
+        dot.className = `w-1.5 h-1.5 rounded-full ${ok ? "bg-grn pulse" : "bg-rd"}`;
+        lbl.textContent = msg;
+        lbl.className = ok ? "text-grn" : "text-rd";
     }
-    wrap.innerHTML = '';
-    containers.forEach((c, i) => {
-      const up = c.status.toLowerCase().includes('up');
-      const row = document.createElement('div');
-      row.className = `flex flex-col gap-2 px-3 py-3 ${i > 0 ? 'border-t border-border' : ''}`;
-      row.innerHTML = `
-        <!-- name + status row -->
+
+    // ─── Panel tabs ───────────────────────────────────────────────
+    function switchPanel(name) {
+        const isDocker = name === "docker";
+        const ppDocker = getElement("pp-docker");
+        const ppLogs = getElement("pp-logs");
+        const tabDocker = getElement("pt-docker");
+        const tabLogs = getElement("pt-logs");
+        ppDocker.style.display = isDocker ? "flex" : "none";
+        ppLogs.className = !isDocker
+            ? "flex flex-col flex-1 overflow-hidden"
+            : "hidden";
+        const activeTab = "flex-1 h-10 font-mono text-xs font-medium border-b-2 transition-colors text-blu border-blu";
+        const inactiveTab = "flex-1 h-10 font-mono text-xs font-medium border-b-2 transition-colors text-dim border-transparent hover:text-muted";
+        tabDocker.className = isDocker ? activeTab : inactiveTab;
+        tabLogs.className = !isDocker ? activeTab : inactiveTab;
+        if (!isDocker)
+            populateLogSelect();
+    }
+
+    // ─── File browser ─────────────────────────────────────────────
+    async function loadFiles(path) {
+        const pathInput = getElement("path-input");
+        const resolved = (path != null ? path : pathInput.value.trim()) || "~";
+        currentPath = resolved;
+        pathInput.value = resolved;
+        const list = getElement("file-list");
+        list.innerHTML = `<div class="px-3 py-2 font-mono text-xs text-dim italic">Loading…</div>`;
+        try {
+            const r = await fetch(`${API}/files?path=${encodeURIComponent(resolved)}`);
+            if (!r.ok) {
+                const body = (await r.json());
+                throw new Error(body.detail ?? "error");
+            }
+            const {dirs, files} = await r.json();
+            list.innerHTML = "";
+            if (dirs?.length) {
+                list.insertAdjacentHTML("beforeend", `<div class="px-3 pt-3 pb-1 font-mono text-xs text-dim tracking-widest uppercase select-none">Folders</div>`);
+                dirs.forEach((d) => {
+                    const el = document.createElement("div");
+                    el.className =
+                        "frow flex items-center gap-2 px-3 py-1.5 font-mono text-xs text-txt font-medium";
+                    el.innerHTML = `<span class="text-dim w-3 text-center select-none">📁</span><span class="truncate">${d}</span>`;
+                    el.addEventListener("click", () => loadFiles(`${resolved.replace(/\/$/, "")}/${d}`));
+                    list.appendChild(el);
+                });
+            }
+            if (files?.length) {
+                list.insertAdjacentHTML("beforeend", `<div class="px-3 pt-3 pb-1 font-mono text-xs text-dim tracking-widest uppercase select-none">Files</div>`);
+                files.forEach((f) => {
+                    const el = document.createElement("div");
+                    el.className =
+                        "frow flex items-center gap-2 px-3 py-1.5 font-mono text-xs text-muted";
+                    const icon = fileIcon(f);
+                    el.innerHTML = `<span class="w-3 text-center text-xs select-none">${icon}</span><span class="truncate">${f}</span>`;
+                    el.addEventListener("click", () => openFile(`${resolved.replace(/\/$/, "")}/${f}`, el));
+                    list.appendChild(el);
+                });
+            }
+            if (!dirs?.length && !files?.length) {
+                list.innerHTML = `<div class="px-3 py-3 font-mono text-xs text-dim italic">Empty directory</div>`;
+            }
+        } catch (e) {
+            const msg = e instanceof Error ? e.message : "Unknown error";
+            list.innerHTML = `<div class="px-3 py-3 font-mono text-xs text-rd">${msg}</div>`;
+        }
+    }
+
+    function fileIcon(filename) {
+        if (filename === "Dockerfile")
+            return "🐋";
+        if (/\.ya?ml$/.test(filename))
+            return "📄";
+        if (/\.env/.test(filename))
+            return "🔐";
+        if (/\.sh$/.test(filename))
+            return "⚙️";
+        return "📝";
+    }
+
+    function goUp() {
+        const parts = currentPath.replace(/\/$/, "").split("/");
+        if (parts.length <= 1)
+            return;
+        parts.pop();
+        loadFiles(parts.join("/") || "/");
+    }
+
+    async function openFile(path, el) {
+        document.querySelectorAll(".frow").forEach((r) => r.classList.remove("sel"));
+        el?.classList.add("sel");
+        try {
+            const r = await fetch(`${API}/file?path=${encodeURIComponent(path)}`);
+            if (!r.ok) {
+                appOut(`Cannot open: ${path}`, "err");
+                return;
+            }
+            const {content} = await r.json();
+            getElement("ed-empty").classList.add("hidden");
+            const ed = getElement("editor");
+            ed.classList.remove("hidden");
+            ed.value = content;
+            savedContent = content;
+            currentFile = path;
+            const crumb = getElement("crumb");
+            crumb.textContent = path;
+            crumb.className =
+                "flex-1 text-center font-mono text-xs text-muted truncate px-6 select-none";
+            getElement("dirty").classList.add("hidden");
+        } catch (e) {
+            const msg = e instanceof Error ? e.message : "Unknown error";
+            appOut(`Open failed: ${msg}`, "err");
+        }
+    }
+
+    async function saveFile() {
+        if (!currentFile) {
+            appOut("No file open.", "err");
+            return;
+        }
+        const content = getElement("editor").value;
+        try {
+            const r = await fetch(`${API}/file`, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({path: currentFile, content}),
+            });
+            if (!r.ok) {
+                appOut("Save failed.", "err");
+                return;
+            }
+            savedContent = content;
+            getElement("dirty").classList.add("hidden");
+            appOut(`saved → ${currentFile}`, "ok");
+        } catch (e) {
+            const msg = e instanceof Error ? e.message : "Unknown error";
+            appOut(`Save error: ${msg}`, "err");
+        }
+    }
+
+    // Editor dirty-state tracking
+    getElement("editor").addEventListener("input", () => {
+        const isDirty = getElement("editor").value !== savedContent;
+        getElement("dirty").classList.toggle("hidden", !isDirty);
+    });
+    // Cmd/Ctrl+S shortcut
+    document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+            e.preventDefault();
+            saveFile();
+        }
+    });
+
+    // ─── Docker ───────────────────────────────────────────────────
+    async function dockerCmd(cmd) {
+        const cwd = getElement("cwd-input").value.trim() || "~";
+        dout(`$ ${cmd}`, "cmd");
+        try {
+            const r = await fetch(`${API}/docker`, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({command: cmd, cwd}),
+            });
+            const data = await r.json();
+            if (data.output?.trim())
+                dout(data.output.trim());
+            if (data.error?.trim())
+                dout(data.error.trim(), "err");
+            loadContainers();
+        } catch (e) {
+            const msg = e instanceof Error ? e.message : "Unknown error";
+            dout(`Error: ${msg}`, "err");
+        }
+    }
+
+    function svcCmd(subCmd) {
+        const svc = getElement("svc-input").value.trim();
+        if (!svc) {
+            dout("Enter a service name first.", "err");
+            return;
+        }
+        dockerCmd(`docker compose ${subCmd} ${svc}`);
+    }
+
+    async function containerAction(name, action) {
+        if (action === "logs") {
+            getElement("logs-sel").value = name;
+            switchPanel("logs");
+            fetchLogs();
+            return;
+        }
+        const cwd = getElement("cwd-input").value.trim() || "~";
+        dout(`$ docker ${action} ${name}`, "cmd");
+        try {
+            const r = await fetch(`${API}/docker`, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({command: `docker ${action} ${name}`, cwd}),
+            });
+            const data = await r.json();
+            if (data.output?.trim())
+                dout(data.output.trim());
+            if (data.error?.trim())
+                dout(data.error.trim(), "err");
+            loadContainers();
+        } catch (e) {
+            const msg = e instanceof Error ? e.message : "Unknown error";
+            dout(`Error: ${msg}`, "err");
+        }
+    }
+
+    async function loadContainers() {
+        const wrap = getElement("c-wrap");
+        try {
+            const r = await fetch(`${API}/containers`);
+            if (!r.ok)
+                throw new Error("fetch failed");
+            const {containers} = await r.json();
+            if (!containers?.length) {
+                wrap.innerHTML = `<div class="px-3 py-3 font-mono text-xs text-dim italic">No containers found</div>`;
+                return;
+            }
+            wrap.innerHTML = "";
+            containers.forEach((c, i) => {
+                const up = c.status.toLowerCase().includes("up");
+                const row = document.createElement("div");
+                row.className = `flex flex-col gap-2 px-3 py-3 ${i > 0 ? "border-t border-border" : ""}`;
+                row.innerHTML = `
         <div class="flex items-center gap-2">
           <div class="flex flex-col flex-1 min-w-0">
             <span class="font-mono text-xs text-txt font-medium truncate">${c.name}</span>
             <span class="font-mono text-xs text-dim truncate">${c.image}</span>
           </div>
           <div class="flex items-center gap-1.5 px-2 py-0.5 rounded-full border font-mono text-xs font-medium flex-shrink-0
-            ${up ? 'bg-grnDim border-grn text-grn' : 'bg-rdDim border-rd text-rd'}">
-            <span class="w-1.5 h-1.5 rounded-full ${up ? 'bg-grn pulse' : 'bg-rd'} flex-shrink-0"></span>
-            ${up ? 'up' : 'down'}
+            ${up ? "bg-grnDim border-grn text-grn" : "bg-rdDim border-rd text-rd"}">
+            <span class="w-1.5 h-1.5 rounded-full ${up ? "bg-grn pulse" : "bg-rd"} flex-shrink-0"></span>
+            ${up ? "up" : "down"}
           </div>
         </div>
-        <!-- per-container action buttons -->
         <div class="flex gap-1.5">
           <button data-name="${c.name}" data-action="restart"
             class="cact flex-1 px-2 py-1 rounded border border-border bg-surface font-mono text-xs text-muted hover:text-txt hover:border-border2 transition-colors">
@@ -530,168 +750,183 @@ async function loadContainers() {
           </button>
           <button data-name="${c.name}" data-action="stop"
             class="cact flex-1 px-2 py-1 rounded border font-mono text-xs transition-colors
-              ${up ? 'border-rd bg-rdDim text-rd hover:bg-rd hover:text-base' : 'border-border bg-surface text-dim cursor-not-allowed opacity-40'}">
+              ${up ? "border-rd bg-rdDim text-rd hover:bg-rd hover:text-base" : "border-border bg-surface text-dim cursor-not-allowed opacity-40"}">
             ■ stop
           </button>
           <button data-name="${c.name}" data-action="logs"
             class="cact flex-1 px-2 py-1 rounded border border-border bg-surface font-mono text-xs text-muted hover:text-blu hover:border-blu transition-colors">
-            📋 logs
+            ≡ logs
           </button>
         </div>`;
-      // wire up action buttons
-      row.querySelectorAll('.cact').forEach(btn => {
-        btn.addEventListener('click', e => {
-          e.stopPropagation();
-          const action = btn.dataset.action;
-          const name   = btn.dataset.name;
-          if (action === 'stop' && !up) return; // already stopped
-          containerAction(name, action);
+                // Wire up per-container action buttons
+                row.querySelectorAll(".cact").forEach((btn) => {
+                    btn.addEventListener("click", (e) => {
+                        e.stopPropagation();
+                        const action = btn.dataset.action;
+                        const btnName = btn.dataset.name ?? "";
+                        if (action === "stop" && !up)
+                            return; // already stopped
+                        containerAction(btnName, action);
+                    });
+                });
+                wrap.appendChild(row);
+            });
+            populateLogSelect(containers);
+        } catch {
+            wrap.innerHTML = `<div class="px-3 py-3 font-mono text-xs text-rd">Failed to load</div>`;
+        }
+    }
+
+    function dout(text, type) {
+        const el = getElement("d-out");
+        if (el.querySelector(".italic"))
+            el.innerHTML = "";
+        const s = document.createElement("span");
+        s.className =
+            type === "cmd" ? "text-blu font-medium" :
+                type === "err" ? "text-rd" :
+                    "text-grn";
+        s.textContent = text + "\n";
+        el.appendChild(s);
+        el.scrollTop = el.scrollHeight;
+    }
+
+    function clearDout() {
+        getElement("d-out").innerHTML =
+            `<span class="text-dim italic">Run a command above.</span>`;
+    }
+
+    // ─── Logs ─────────────────────────────────────────────────────
+    function populateLogSelect(containers) {
+        const sel = getElement("logs-sel");
+        const prev = sel.value;
+        if (!containers) {
+            fetch(`${API}/containers`)
+                .then((r) => r.json())
+                .then((d) => populateLogSelect(d.containers))
+                .catch(() => {
+                });
+            return;
+        }
+        sel.innerHTML = `<option value="">— select container —</option>`;
+        containers.forEach((c) => {
+            const o = document.createElement("option");
+            o.value = c.name;
+            o.textContent =
+                (c.status.toLowerCase().includes("up") ? "● " : "○ ") + c.name;
+            sel.appendChild(o);
         });
-      });
-      wrap.appendChild(row);
+        if (prev)
+            sel.value = prev;
+    }
+
+    async function fetchLogs() {
+        const name = getElement("logs-sel").value;
+        const lines = getElement("logs-lines").value || "150";
+        const body = getElement("log-body");
+        if (!name)
+            return;
+        body.innerHTML = `<span class="text-dim italic">Fetching…</span>`;
+        try {
+            const r = await fetch(`${API}/logs?name=${encodeURIComponent(name)}&lines=${lines}`);
+            const d = await r.json();
+            body.textContent = d.logs ?? "(no output)";
+            body.scrollTop = body.scrollHeight;
+        } catch (e) {
+            const msg = e instanceof Error ? e.message : "Unknown error";
+            body.innerHTML = `<span class="text-rd">${msg}</span>`;
+        }
+    }
+
+    function clearLogs() {
+        getElement("log-body").innerHTML =
+            `<span class="text-dim italic">Cleared.</span>`;
+    }
+
+    // ─── Editor output strip ──────────────────────────────────────
+    function appOut(text, type) {
+        const el = getElement("out-body");
+        if (el.querySelector(".italic"))
+            el.innerHTML = "";
+        const s = document.createElement("span");
+        s.className =
+            type === "err" ? "text-rd" :
+                type === "ok" ? "text-grn" :
+                    "text-blu";
+        s.textContent = text + "\n";
+        el.appendChild(s);
+        el.scrollTop = el.scrollHeight;
+    }
+
+    function clearOut() {
+        getElement("out-body").innerHTML =
+            `<span class="text-dim italic">No output yet.</span>`;
+    }
+
+    // ─── Resizable panels ─────────────────────────────────────────
+    function makeResizable(opts) {
+        const {handle, target, axis, direction, min, max} = opts;
+        handle.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            handle.classList.add("dragging");
+            document.body.classList.add(axis === "x" ? "dragging-x" : "dragging-y");
+            const startPos = axis === "x" ? e.clientX : e.clientY;
+            const startSize = axis === "x" ? target.offsetWidth : target.offsetHeight;
+
+            function onMove(e) {
+                const delta = (axis === "x" ? e.clientX : e.clientY) - startPos;
+                // "left" handle: dragging right shrinks the target
+                // "top"  handle: dragging down shrinks the target
+                const newSize = direction === "left" || direction === "top"
+                    ? startSize - delta
+                    : startSize + delta;
+                const clamped = Math.min(max, Math.max(min, newSize));
+                if (axis === "x")
+                    target.style.width = `${clamped}px`;
+                else
+                    target.style.height = `${clamped}px`;
+            }
+
+            function onUp() {
+                handle.classList.remove("dragging");
+                document.body.classList.remove("dragging-x", "dragging-y");
+                document.removeEventListener("mousemove", onMove);
+                document.removeEventListener("mouseup", onUp);
+            }
+
+            document.addEventListener("mousemove", onMove);
+            document.addEventListener("mouseup", onUp);
+        });
+    }
+
+    makeResizable({
+        handle: getElement("resize-sidebar"),
+        target: getElement("sidebar"),
+        axis: "x",
+        direction: "right",
+        min: 140,
+        max: 400,
     });
-    populateLogSelect(containers);
-  } catch(e) {
-    wrap.innerHTML = `<div class="px-3 py-3 font-mono text-xs text-rd">Failed to load</div>`;
-  }
-}
-
-function dout(text, type) {
-  const el = document.getElementById('d-out');
-  if (el.querySelector('.italic')) el.innerHTML = '';
-  const s = document.createElement('span');
-  s.className = type === 'cmd' ? 'text-blu font-medium' : type === 'err' ? 'text-rd' : 'text-grn';
-  s.textContent = text + '\n';
-  el.appendChild(s);
-  el.scrollTop = el.scrollHeight;
-}
-function clearDout() {
-  document.getElementById('d-out').innerHTML = `<span class="text-dim italic">Run a command above.</span>`;
-}
-
-// ── Logs ──
-function populateLogSelect(containers) {
-  const sel = document.getElementById('logs-sel');
-  const prev = sel.value;
-  if (!containers) {
-    fetch(`${API}/containers`).then(r => r.json()).then(d => populateLogSelect(d.containers)).catch(()=>{});
-    return;
-  }
-  sel.innerHTML = '<option value="">— select container —</option>';
-  containers.forEach(c => {
-    const o = document.createElement('option');
-    o.value = c.name;
-    o.textContent = (c.status.toLowerCase().includes('up') ? '● ' : '○ ') + c.name;
-    sel.appendChild(o);
-  });
-  if (prev) sel.value = prev;
-}
-
-async function fetchLogs() {
-  const name  = document.getElementById('logs-sel').value;
-  const lines = document.getElementById('logs-lines').value || 150;
-  const body  = document.getElementById('log-body');
-  if (!name) return;
-  body.innerHTML = `<span class="text-dim italic">Fetching...</span>`;
-  try {
-    const r = await fetch(`${API}/logs?name=${encodeURIComponent(name)}&lines=${lines}`);
-    const d = await r.json();
-    body.textContent = d.logs || '(no output)';
-    body.scrollTop = body.scrollHeight;
-  } catch(e) { body.innerHTML = `<span class="text-rd">${e.message}</span>`; }
-}
-function clearLogs() {
-  document.getElementById('log-body').innerHTML = `<span class="text-dim italic">Cleared.</span>`;
-}
-
-// ── Editor output ──
-function appOut(text, type) {
-  const el = document.getElementById('out-body');
-  if (el.querySelector('.italic')) el.innerHTML = '';
-  const s = document.createElement('span');
-  s.className = type === 'err' ? 'text-rd' : type === 'ok' ? 'text-grn' : 'text-blu';
-  s.textContent = text + '\n';
-  el.appendChild(s);
-  el.scrollTop = el.scrollHeight;
-}
-function clearOut() {
-  document.getElementById('out-body').innerHTML = `<span class="text-dim italic">No output yet.</span>`;
-}
-
-// ── Resizable panels ──
-// Generic drag-resize factory.
-// axis: 'x' | 'y'
-// handle: the drag strip element
-// target: the element being resized
-// direction: 'right' (handle is on right edge of target) | 'left' (handle is on left edge) | 'top' (handle is on top edge)
-function makeResizable({ handle, target, axis, direction, min, max }) {
-  handle.addEventListener('mousedown', e => {
-    e.preventDefault();
-    handle.classList.add('dragging');
-    document.body.classList.add(axis === 'x' ? 'dragging-x' : 'dragging-y');
-
-    const startPos  = axis === 'x' ? e.clientX : e.clientY;
-    const startSize = axis === 'x' ? target.offsetWidth : target.offsetHeight;
-
-    function onMove(e) {
-      const delta = (axis === 'x' ? e.clientX : e.clientY) - startPos;
-      // 'left' handle means dragging right makes the target smaller
-      const newSize = direction === 'left'
-        ? startSize - delta
-        : startSize + delta;
-      // 'top' handle means dragging down makes the target smaller
-      const finalSize = direction === 'top'
-        ? startSize - delta
-        : newSize;
-
-      const clamped = Math.min(max, Math.max(min, finalSize));
-      if (axis === 'x') target.style.width  = clamped + 'px';
-      else              target.style.height = clamped + 'px';
-    }
-
-    function onUp() {
-      handle.classList.remove('dragging');
-      document.body.classList.remove('dragging-x', 'dragging-y');
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    }
-
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
-  });
-}
-
-makeResizable({
-  handle:    document.getElementById('resize-sidebar'),
-  target:    document.getElementById('sidebar'),
-  axis:      'x',
-  direction: 'right',   // handle is on the RIGHT edge → drag right = wider
-  min: 140,
-  max: 400,
-});
-
-makeResizable({
-  handle:    document.getElementById('resize-panel'),
-  target:    document.getElementById('right-panel'),
-  axis:      'x',
-  direction: 'left',    // handle is on the LEFT edge → drag right = narrower
-  min: 200,
-  max: 520,
-});
-
-makeResizable({
-  handle:    document.getElementById('resize-output'),
-  target:    document.getElementById('output-strip'),
-  axis:      'y',
-  direction: 'top',     // handle is on the TOP edge → drag down = shorter
-  min: 48,
-  max: 400,
-});
-
-// ── Init ──
-ping();
-loadFiles('~');
-loadContainers();
+    makeResizable({
+        handle: getElement("resize-panel"),
+        target: getElement("right-panel"),
+        axis: "x",
+        direction: "left",
+        min: 200,
+        max: 520,
+    });
+    makeResizable({
+        handle: getElement("resize-output"),
+        target: getElement("output-strip"),
+        axis: "y",
+        direction: "top",
+        min: 48,
+        max: 400,
+    });
+    // ─── Init ─────────────────────────────────────────────────────
+    ping();
+    loadFiles("~");
+    setInterval(loadContainers, 5000);
 </script>
 </body>
 </html>
